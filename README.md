@@ -1,5 +1,9 @@
 # 关系图谱 RelMap — 标准化技术路线文档
 
+> **NO CLAUDE · MITNC-1.0** — [License](LICENSE)
+> The project’s original work is offered under the MIT + NO CLAUDE license. The exclusion targets Anthropic and its covered systems as defined in the license; independent users retain the rights it grants.
+> Prior MIT grants remain valid for copies already received under those terms. Third-party and upstream materials retain their own copyright and license notices.
+
 > **版本**: v2.0（更新版）
 > **日期**: 2026年7月16日
 > **基底框架**: 001方案（Electron + React + TypeScript）
