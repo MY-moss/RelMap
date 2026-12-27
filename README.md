@@ -150,8 +150,10 @@ AI_friend_database/
 
 ```bash
 cd relmap
-npm install
+npm ci
 ```
+
+持续集成使用 Node.js 24，在无桌面环境检查类型、lint、单元测试及覆盖率，并构建前后端入口。命令、适用边界与旧版凭据处理见 [验证与升级说明](relmap/docs/development/quality-checks.md)。
 
 ### 第二步：开发
 
@@ -192,7 +194,7 @@ npm run lint     # 代码检查
 
 ---
 
-## 七、当前项目状态
+## 七、历史开发快照（不是本次验收结果）
 
 | 指标 | 状态 |
 |------|:----:|

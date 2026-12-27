@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import type { WidgetType, WidgetConfig } from '../../shared/types'
-import { WIDGET_REGISTRY } from './dashboardWidgets'
+import { WIDGET_REGISTRY } from './widgetRegistry'
 
 interface DashboardEditorProps {
   widgets: WidgetConfig[]

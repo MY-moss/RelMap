@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { WidgetConfig } from '../../shared/types'
 import DashboardEditor from './DashboardEditor'
-import { WIDGET_REGISTRY } from './dashboardWidgets'
+import { WIDGET_REGISTRY } from './widgetRegistry'
 
 const DEFAULT_WIDGETS: WidgetConfig[] = [
   { type: 'stats-overview', visible: true, order: 0 },
@@ -14,7 +14,7 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { type: 'main-identity', visible: true, order: 7 },
 ]
 
-export function useWidgetConfig() {
+function useWidgetConfig() {
   const [widgets, setWidgets] = useState<WidgetConfig[]>(DEFAULT_WIDGETS)
   const [loaded, setLoaded] = useState(false)
 

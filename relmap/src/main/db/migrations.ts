@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3-multiple-ciphers';
+import type Database from 'better-sqlite3';
 
 export const MIGRATIONS: { version: number; sql: string }[] = [
   { version: 1, sql: `

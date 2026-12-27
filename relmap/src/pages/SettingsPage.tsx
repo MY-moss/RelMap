@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { hasCrashConsent } from '../shared/sentry-consent'
 import { useTranslation } from 'react-i18next'
 import GroupManager from '../components/groups/GroupManager'
 import TagManager from '../components/tags/TagManager'
@@ -299,21 +300,18 @@ function ThemeSettings() {
 function PrivacySettings() {
   const { t } = useTranslation()
   const [telemetry, setTelemetry] = useState<boolean | null>(null)
-  const [sentryEnabled, setSentryEnabled] = useState<boolean>(true)
+  const [sentryEnabled, setSentryEnabled] = useState(false)
   const [sentryDsnConfigured, setSentryDsnConfigured] = useState<boolean>(false)
 
   useEffect(() => {
     window.electronAPI.app.getConfig().then((r) => {
       if (r.success && r.data) {
         setTelemetry(r.data.telemetryConsentGiven === true)
-        // sentryEnabled 默认为 true（未设置时为 true）
-        setSentryEnabled(r.data.sentryEnabled !== false)
+        setSentryEnabled(hasCrashConsent(r.data))
       }
     })
     // 检查 DSN 是否已配置
     setSentryDsnConfigured(!!import.meta.env.VITE_SENTRY_DSN)
-    // 从 localStorage 读取当前状态
-    setSentryEnabled(localStorage.getItem('sentryEnabled') !== 'false')
   }, [])
 
   const toggleTelemetry = async () => {
@@ -324,11 +322,8 @@ function PrivacySettings() {
 
   const toggleSentry = async () => {
     const next = !sentryEnabled
-    setSentryEnabled(next)
-    // 保存到 localStorage（渲染进程启动时同步读取）
-    localStorage.setItem('sentryEnabled', String(next))
-    // 保存到 app config（主进程启动时读取）
-    await window.electronAPI.app.saveConfig({ sentryEnabled: next })
+    const result = await window.electronAPI.app.saveConfig({ sentryEnabled: next })
+    if (result.success) setSentryEnabled(next)
   }
 
   return (

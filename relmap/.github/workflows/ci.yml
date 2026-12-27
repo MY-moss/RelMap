@@ -1,3 +1,4 @@
+# Historical configuration only. GitHub runs /.github/workflows/ci.yml; see relmap/docs/development/quality-checks.md.
 name: CI
 on:
   push:

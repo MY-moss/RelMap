@@ -9,6 +9,7 @@ import { getDb, closeDb, runMigrations, checkDatabaseIntegrity } from '../src/ma
 import { registerAllIPC, setUpdateMainWindow } from './ipc'
 import { checkCrashRecovery, clearRunningFlag } from './crash-detection'
 import { logger } from './logger'
+import { hasCrashConsent } from '../src/shared/sentry-consent'
 import { beforeSend } from '../src/shared/sentry-privacy'
 import { pluginManager } from '../src/main/plugin/plugin-manager'
 import { terminateOcrWorker } from '../src/main/ai/ocr'
@@ -32,19 +33,14 @@ process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 
 const SENTRY_DSN = process.env.SENTRY_DSN || ''
 const isDev = !app.isPackaged
 
-/** 从 app-config.json 读取 Sentry 启用状态（默认启用） */
+/** Missing, unreadable or malformed preferences always leave error reporting off. */
 function readSentryEnabled(): boolean {
   try {
     const configPath = path.join(app.getPath('userData'), 'app-config.json')
-    if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-      // 显式设置为 false 时才禁用，未设置时默认启用
-      return config.sentryEnabled !== false
-    }
+    return hasCrashConsent(JSON.parse(fs.readFileSync(configPath, 'utf8')))
   } catch {
-    // 配置文件读取失败时默认启用
+    return false
   }
-  return true
 }
 
 if (SENTRY_DSN && readSentryEnabled()) {

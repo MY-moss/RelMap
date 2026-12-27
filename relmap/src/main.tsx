@@ -5,19 +5,19 @@ import App from './App.tsx'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import './index.css'
 import './i18n'
+import { mayStartReporter } from './shared/sentry-consent'
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN || ''
-const sentryEnabled = localStorage.getItem('sentryEnabled') !== 'false'
 const isDev = import.meta.env.DEV
 
-if (SENTRY_DSN && sentryEnabled) {
-  import('@sentry/electron/renderer').then((Sentry) => {
-    Sentry.init({
-      environment: isDev ? 'development' : 'production',
-      tracesSampleRate: isDev ? 1.0 : 0.2,
-    })
+void mayStartReporter(SENTRY_DSN, () => window.electronAPI.app.getConfig()).then(async enabled => {
+  if (!enabled) return
+  const Sentry = await import('@sentry/electron/renderer')
+  Sentry.init({
+    environment: isDev ? 'development' : 'production',
+    tracesSampleRate: isDev ? 1.0 : 0.2,
   })
-}
+}).catch(() => { /* Diagnostic startup must not prevent the application from loading. */ })
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -137,6 +137,8 @@ export function registerOAuthIPC(): void {
         return { success: false, error: `Unknown provider: ${provider}` } as const
       }
       const config = buildConfig(pluginId, providerConfig, clientId, clientSecret)
+      // Do not start a provider flow if its resulting token cannot be stored safely.
+      credentials.assertCredentialStorageAvailable()
       const authUrl = getOAuthUrl(config)
 
       const code = await new Promise<string>((resolve, reject) => {

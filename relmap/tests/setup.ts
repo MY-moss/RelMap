@@ -1,8 +1,17 @@
-import { vi } from 'vitest'
+import { afterAll, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const userData = mkdtempSync(join(tmpdir(), 'relmap-unit-'))
+afterAll(() => rmSync(userData, { recursive: true, force: true }))
+vi.mock('../electron/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }, logIpcError: vi.fn(),
+}))
 
 vi.mock('electron', () => ({
   app: {
-    getPath: () => '/mock/userData',
+    getPath: () => userData,
     getVersion: () => '1.0.0',
     on: vi.fn(),
     isReady: () => true,

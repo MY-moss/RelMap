@@ -2,13 +2,13 @@ import { app } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import type Database from 'better-sqlite3-multiple-ciphers'
+import type Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { logger } from '../../../electron/logger'
 
 const require = createRequire(import.meta.url)
-const DatabaseModule = require('better-sqlite3-multiple-ciphers') as typeof Database
+const DatabaseModule = require('better-sqlite3') as typeof Database
 
 let db: Database.Database | null = null
 let drizzleDb: BetterSQLite3Database | null = null

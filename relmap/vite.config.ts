@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
                   'tesseract.js',
                   'face-api.js',
                   'canvas',
-                  'better-sqlite3-multiple-ciphers',
+                  'better-sqlite3',
                 ],
               },
             },

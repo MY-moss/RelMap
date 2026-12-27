@@ -13,9 +13,11 @@ export default defineConfig({
         functions: 1,
         branches: 3,
         statements: 3,
+        'electron/ipc/credential*.ts': { lines: 90, functions: 100, branches: 65 },
+        'src/shared/sentry-consent.ts': { lines: 90, functions: 100, branches: 80 },
       },
-      include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.d.ts', 'src/**/*.test.ts', 'src/main/db/**', 'electron/**', 'src/main/plugin/**'],
+      include: ['src/**/*.{ts,tsx}', 'electron/ipc/credential*.ts'],
+      exclude: ['src/**/*.d.ts', 'src/**/*.test.ts', 'src/main/db/**', 'src/main/plugin/**'],
     },
   },
 })

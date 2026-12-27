@@ -11,6 +11,8 @@
   ],
   "ignorePatterns": [
     "dist",
+    "dist-electron",
+    "coverage",
     ".eslintrc.json"
   ],
   "parser": "@typescript-eslint/parser",

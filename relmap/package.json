@@ -4,11 +4,12 @@
   "version": "2.0.0",
   "description": "RelMap - 智能关系管理助手",
   "author": "RelMap Team <relmap@example.com>",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && electron-builder",
+    "build:bundle": "vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run --config tests/vitest.config.ts",
     "test:watch": "vitest --config tests/vitest.config.ts",
@@ -44,7 +45,7 @@
     "@tiptap/extension-underline": "^3.27.4",
     "@tiptap/react": "^3.27.4",
     "@tiptap/starter-kit": "^3.27.4",
-    "better-sqlite3-multiple-ciphers": "^12.11.1",
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@12.11.1",
     "cytoscape": "^3.34.0",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.2",
@@ -100,7 +101,7 @@
     "asar": true,
     "asarUnpack": [
       "**/*.{node,dll}",
-      "node_modules/better-sqlite3-multiple-ciphers/**",
+      "node_modules/better-sqlite3/**",
       "node_modules/@sentry/**",
       "node_modules/electron-updater/**"
     ],

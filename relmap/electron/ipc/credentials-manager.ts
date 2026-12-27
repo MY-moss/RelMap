@@ -1,7 +1,8 @@
-import { safeStorage } from 'electron'
+import { app, safeStorage } from 'electron'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs'
-import { app } from 'electron'
+import { requireCredentialBackend } from './credential-backend'
 import { logger } from '../logger'
 
 interface StoredCredential {
@@ -22,41 +23,46 @@ function getStoragePath(): string {
   return path.join(app.getPath('userData'), CREDENTIALS_FILE)
 }
 
-function encrypt(text: string): string {
-  if (safeStorage.isEncryptionAvailable()) {
-    return safeStorage.encryptString(text).toString('base64')
-  }
-  return Buffer.from(text).toString('base64')
-}
-
-function decrypt(encoded: string): string {
-  try {
-    const buf = Buffer.from(encoded, 'base64')
-    if (safeStorage.isEncryptionAvailable()) {
-      return safeStorage.decryptString(buf)
-    }
-    return buf.toString('utf-8')
-  } catch {
-    throw new Error('Failed to decrypt credentials')
-  }
+export function assertCredentialStorageAvailable(): void {
+  requireCredentialBackend(process.platform, safeStorage)
 }
 
 function loadAll(): Record<string, StoredCredential> {
+  let encoded: string
   try {
-    const storagePath = getStoragePath()
-    if (!fs.existsSync(storagePath)) return {}
-    const encrypted = fs.readFileSync(storagePath, 'utf-8')
-    const decrypted = decrypt(encrypted)
-    return JSON.parse(decrypted)
+    encoded = fs.readFileSync(getStoragePath(), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+    throw error
+  }
+  assertCredentialStorageAvailable()
+  try {
+    // Old keyring-encrypted files use the same encoding. Never interpret vault bytes as plaintext.
+    const value: unknown = JSON.parse(safeStorage.decryptString(Buffer.from(encoded, 'base64')))
+    if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error()
+    return value as Record<string, StoredCredential>
   } catch {
-    return {}
+    throw new Error('无法读取原有 OAuth 凭据；文件未改动。请检查钥匙串或按安全指南重新授权。')
   }
 }
 
 function saveAll(data: Record<string, StoredCredential>): void {
-  const json = JSON.stringify(data)
-  const encrypted = encrypt(json)
-  fs.writeFileSync(getStoragePath(), encrypted, 'utf-8')
+  assertCredentialStorageAvailable()
+  const encrypted = safeStorage.encryptString(JSON.stringify(data)).toString('base64')
+  const file = getStoragePath()
+  const temp = file + '.' + randomUUID() + '.tmp'
+  const fd = fs.openSync(temp, 'wx', 0o600)
+  try {
+    try {
+      fs.writeFileSync(fd, encrypted, 'utf8')
+      fs.fsyncSync(fd)
+    } finally {
+      fs.closeSync(fd)
+    }
+    fs.renameSync(temp, file)
+  } finally {
+    fs.rmSync(temp, { force: true })
+  }
 }
 
 export function getCredentials(pluginId: string, provider: string): StoredCredential | null {
@@ -81,6 +87,7 @@ export function saveCredentials(pluginId: string, provider: string, cred: Omit<S
 export function deleteCredentials(pluginId: string, provider: string): void {
   const all = loadAll()
   const key = `${pluginId}:${provider}`
+  if (!Object.prototype.hasOwnProperty.call(all, key)) return
   delete all[key]
   saveAll(all)
   logger.info(`[Credentials] Deleted credentials for ${pluginId}:${provider}`)
