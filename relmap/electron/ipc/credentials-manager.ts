@@ -1,5 +1,5 @@
 import { app, safeStorage } from 'electron'
-import { randomUUID } from 'node:crypto'
+import { writePrivateFile } from './private-file'
 import path from 'node:path'
 import fs from 'node:fs'
 import { requireCredentialBackend } from './credential-backend'
@@ -49,20 +49,7 @@ function loadAll(): Record<string, StoredCredential> {
 function saveAll(data: Record<string, StoredCredential>): void {
   assertCredentialStorageAvailable()
   const encrypted = safeStorage.encryptString(JSON.stringify(data)).toString('base64')
-  const file = getStoragePath()
-  const temp = file + '.' + randomUUID() + '.tmp'
-  const fd = fs.openSync(temp, 'wx', 0o600)
-  try {
-    try {
-      fs.writeFileSync(fd, encrypted, 'utf8')
-      fs.fsyncSync(fd)
-    } finally {
-      fs.closeSync(fd)
-    }
-    fs.renameSync(temp, file)
-  } finally {
-    fs.rmSync(temp, { force: true })
-  }
+  writePrivateFile(getStoragePath(), encrypted)
 }
 
 export function getCredentials(pluginId: string, provider: string): StoredCredential | null {

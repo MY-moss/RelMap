@@ -1,8 +1,10 @@
-﻿import { ipcMain, app, safeStorage } from 'electron'
+﻿import { ipcMain, app } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { Result } from '../../src/shared/types'
+import { sealApiKey, openApiKey, assertStorableApiKey } from './byok-vault'
+import { writePrivateFile } from './private-file'
 import { logger, logIpcError } from '../logger'
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'app-config.json')
@@ -13,11 +15,7 @@ const PIN_LOCKOUT_MS = 30000
 let pinFailCount = 0
 let pinLockoutUntil = 0
 
-// IPC-P1-002: AES-256-GCM encryption with safeStorage-backed master key
-const ALGORITHM = 'aes-256-gcm'
-const IV_LEN = 16
-const AUTH_TAG_LEN = 16
-const MASTER_KEY_FILE = path.join(app.getPath('userData'), '.master-key.enc')
+const MASKED_KEY = '***'
 
 export interface AppConfig {
   pinHash?: string
@@ -33,86 +31,37 @@ export interface AppConfig {
   }
 }
 
-function deriveKey(): Buffer {
-  try {
-    if (safeStorage.isEncryptionAvailable()) {
-      if (fs.existsSync(MASTER_KEY_FILE)) {
-        const encrypted = fs.readFileSync(MASTER_KEY_FILE)
-        if (encrypted.length > 0) {
-          const base64Key = safeStorage.decryptString(encrypted)
-          return Buffer.from(base64Key, 'base64')
-        }
-      }
-      const newKey = crypto.randomBytes(32)
-      const encryptedBuffer = safeStorage.encryptString(newKey.toString('base64'))
-      fs.writeFileSync(MASTER_KEY_FILE, encryptedBuffer)
-      return newKey
-    }
-  } catch {
-    // fall through to fallback
-  }
-  const machineId = app.getPath('exe') + app.getVersion()
-  return crypto.createHash('sha256').update('RelMap-' + machineId).digest()
-}
-
-/**
- * Encrypt a plaintext string using AES-256-GCM.
- * Returns a hex string: iv + authTag + ciphertext
- */
-function encrypt(text: string): string {
-  const key = deriveKey()
-  const iv = crypto.randomBytes(IV_LEN)
-  const cipher = crypto.createCipheriv(ALGORITHM, key, iv)
-  const encrypted = Buffer.concat([cipher.update(text, 'utf-8'), cipher.final()])
-  const authTag = cipher.getAuthTag()
-  return Buffer.concat([iv, authTag, encrypted]).toString('hex')
-}
-
-/**
- * Decrypt a hex string produced by encrypt().
- * Returns the original plaintext.
- */
-export function decrypt(encryptedHex: string): string {
-  const key = deriveKey()
-  const data = Buffer.from(encryptedHex, 'hex')
-  const iv = data.subarray(0, IV_LEN)
-  const authTag = data.subarray(IV_LEN, IV_LEN + AUTH_TAG_LEN)
-  const encrypted = data.subarray(IV_LEN + AUTH_TAG_LEN)
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv)
-  decipher.setAuthTag(authTag)
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf-8')
-}
-
 function loadConfig(): AppConfig {
   try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'))
-    }
-  } catch {
-    // ignore corrupt config
+    const parsed: unknown = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error()
+    return parsed as AppConfig
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+    // Do not log parser errors that can contain a fragment of sensitive config.
+    throw new Error('配置文件无法读取；原文件未更改。')
   }
-  return {}
 }
 
 function saveConfig(config: AppConfig): void {
-  const dir = path.dirname(CONFIG_FILE)
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true })
+  for (const provider of Object.values(config.aiProviders ?? {})) {
+    if (provider.apiKey) assertStorableApiKey(provider.apiKey)
   }
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8')
+  fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true })
+  writePrivateFile(CONFIG_FILE, JSON.stringify(config, null, 2))
+}
+
+function publicConfig(config: AppConfig) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { pinHash: _ph, pinSalt: _ps, aiProviders, ...rest } = config
+  const masked = aiProviders && Object.fromEntries(Object.entries(aiProviders).map(
+    ([id, provider]) => [id, { ...provider, apiKey: provider.apiKey ? MASKED_KEY : undefined }],
+  ))
+  return { ...rest, aiProviders: masked }
 }
 
 function hashPassword(password: string, salt: string): string {
   return crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex')
-}
-
-/**
- * Mask API keys before sending to renderer process.
- * Shows only the last 4 characters, e.g. "sk-...1234"
- */
-function maskApiKey(key: string): string {
-  if (key.length <= 8) return "***" + key.slice(-4)
-  return key.slice(0, 3) + "..." + key.slice(-4)
 }
 
 export function registerAppConfigIPC(): void {
@@ -129,17 +78,7 @@ export function registerAppConfigIPC(): void {
   ipcMain.handle('app:getStartupConfig', async (): Promise<Result<{ hasPin: boolean; config: Record<string, unknown> }>> => {
     try {
       const config = loadConfig()
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { pinHash: _ph, pinSalt: _ps, aiProviders: _providers, ...safeConfig } = config
-      const maskedProviders = _providers
-        ? Object.fromEntries(
-            Object.entries(_providers).map(([key, val]) => [
-              key,
-              { ...val, apiKey: val.apiKey ? maskApiKey(val.apiKey) : undefined },
-            ]),
-          )
-        : undefined
-      return { success: true, data: { hasPin: !!config.pinHash, config: { ...safeConfig, aiProviders: maskedProviders } } }
+      return { success: true, data: { hasPin: !!config.pinHash, config: publicConfig(config) } }
     } catch (e) {
       logIpcError('app:getStartupConfig', e)
       return { success: false, error: (e as Error).message }
@@ -223,28 +162,7 @@ export function registerAppConfigIPC(): void {
   ipcMain.handle('app:getConfig', async (): Promise<Result<AppConfig>> => {
     try {
       const config = await loadConfig()
-      // Strip sensitive fields before sending to renderer
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { pinHash: _ph, pinSalt: _ps, aiProviders: _providers, ...safeConfig } = config
-      const maskedProviders = _providers
-        ? Object.fromEntries(
-            Object.entries(_providers).map(([key, val]) => {
-              let apiKey = val.apiKey
-              if (apiKey) {
-                try {
-                  apiKey = decrypt(apiKey)
-                } catch {
-                  // leave as-is if not encrypted
-                }
-              }
-              return [
-                key,
-                { ...val, apiKey: apiKey ? maskApiKey(apiKey) : undefined },
-              ]
-            }),
-          )
-        : undefined
-      return { success: true, data: { ...safeConfig, aiProviders: maskedProviders } }
+      return { success: true, data: publicConfig(config) }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:getConfig' }, 'IPC handler error')
       return { success: false, error: (e as Error).message }
@@ -258,13 +176,7 @@ export function registerAppConfigIPC(): void {
       if (!provider?.apiKey || !provider.enabled) {
         return { success: true, data: null }
       }
-      let apiKey = provider.apiKey
-      try {
-        apiKey = decrypt(apiKey)
-      } catch {
-        // leave as-is if not encrypted
-      }
-      return { success: true, data: apiKey }
+      return { success: true, data: openApiKey(provider.apiKey) }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:getApiKey' }, 'IPC handler error')
       return { success: false, error: (e as Error).message }
@@ -280,7 +192,7 @@ export function registerAppConfigIPC(): void {
       if (!config.aiProviders[providerId]) {
         config.aiProviders[providerId] = { enabled: true }
       }
-      config.aiProviders[providerId].apiKey = encrypt(apiKey)
+      config.aiProviders[providerId].apiKey = apiKey ? sealApiKey(apiKey) : undefined
       await saveConfig(config)
       return { success: true, data: undefined }
     } catch (e) {
@@ -294,27 +206,19 @@ export function registerAppConfigIPC(): void {
       const config = await loadConfig()
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { pinHash: _ph, pinSalt: _ps, ...safePartial } = partial
-      Object.assign(config, safePartial)
-      // IPC-P1-002: encrypt any apiKey values that were passed in plaintext
-      const existingConfig = loadConfig()
-      if (config.aiProviders) {
-        for (const [key, val] of Object.entries(config.aiProviders)) {
-          if (val.apiKey) {
-            // Detect masked key (e.g. "sk...abcd") — user didn't change it, preserve existing
-            if (val.apiKey.includes('...') || val.apiKey.startsWith('***')) {
-              const existing = existingConfig.aiProviders?.[key]?.apiKey
-              if (existing) config.aiProviders[key].apiKey = existing
-              continue
-            }
-            try {
-              decrypt(val.apiKey)
-            } catch {
-              config.aiProviders[key].apiKey = encrypt(val.apiKey)
-            }
-          }
-        }
+      if (safePartial.aiProviders) {
+        // Inputs are either a UI placeholder, a new user-supplied key, or an
+        // explicit clear. Never decrypt/re-encrypt existing keys speculatively.
+        const previous = config.aiProviders ?? {}
+        safePartial.aiProviders = Object.fromEntries(Object.entries(safePartial.aiProviders).map(
+          ([id, provider]) => {
+            const input = provider.apiKey
+            const apiKey = input === undefined || input === MASKED_KEY ? previous[id]?.apiKey : input ? sealApiKey(input) : undefined
+            return [id, { ...provider, apiKey }]
+          },
+        ))
       }
-      await saveConfig(config)
+      await saveConfig({ ...config, ...safePartial })
       return { success: true, data: undefined }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:saveConfig' }, 'IPC handler error')

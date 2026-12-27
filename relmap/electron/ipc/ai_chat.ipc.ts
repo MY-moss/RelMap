@@ -3,7 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import type { Result } from '../../src/shared/types'
 import type { AppConfig } from './app-config.ipc'
-import { decrypt } from './app-config.ipc'
+import { openApiKey } from './byok-vault'
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -32,13 +32,11 @@ function readProviderConfig(): { providerKey: string; apiKey: string; baseUrl: s
     return { error: `AI 提供商 "${providerKey}" 未配置 API Key，请先在设置中添加` }
   }
 
-  // Decrypt the stored encrypted key
-  let apiKey = provider.apiKey
   try {
-    apiKey = decrypt(apiKey)
-  } catch { /* already plaintext */ }
-
-  return { providerKey, apiKey, baseUrl: provider.baseUrl || '', model: provider.model || 'gpt-4o' }
+    return { providerKey, apiKey: openApiKey(provider.apiKey), baseUrl: provider.baseUrl || '', model: provider.model || 'gpt-4o' }
+  } catch (error) {
+    return { error: (error as Error).message }
+  }
 }
 
 export function registerAIChatIPC(): void {

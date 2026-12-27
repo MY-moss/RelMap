@@ -88,10 +88,14 @@ export default function AiProviderSettings() {
   const handleSave = async () => {
     setSaving(true)
     try {
-      await window.electronAPI.app.saveConfig({ aiProviders: providers })
+      const result = await window.electronAPI.app.saveConfig({ aiProviders: providers })
+      if (!result.success) throw new Error(result.error)
+      setProviders(Object.fromEntries(Object.entries(providers).map(([id, provider]) =>
+        [id, { ...provider, apiKey: provider.apiKey ? '***' : undefined }],
+      )))
       toast.showSuccess('配置已保存')
-    } catch {
-      toast.showError('保存失败')
+    } catch (error) {
+      toast.showError(error instanceof Error ? error.message : '保存失败')
     }
     setSaving(false)
   }

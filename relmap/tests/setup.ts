@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const userData = mkdtempSync(join(tmpdir(), 'relmap-unit-'))
-afterAll(() => rmSync(userData, { recursive: true, force: true }))
+// A developer may invoke the suite from inside a live Vite shell. Never
+// inherit its application data root for contact or plugin integration tests.
+vi.stubEnv('VITE_DEV_SERVER_URL', '')
+vi.stubEnv('APP_ROOT', userData)
+afterAll(() => {
+  vi.unstubAllEnvs()
+  rmSync(userData, { recursive: true, force: true })
+})
 vi.mock('../electron/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }, logIpcError: vi.fn(),
 }))

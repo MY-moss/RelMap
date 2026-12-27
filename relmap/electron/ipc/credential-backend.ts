@@ -9,6 +9,6 @@ const linuxKeyrings = new Set(['gnome_libsecret', 'kwallet', 'kwallet5', 'kwalle
 export function requireCredentialBackend(platform: string, vault: VaultStatus): void {
   if (!vault.isEncryptionAvailable() ||
       (platform === 'linux' && !linuxKeyrings.has(vault.getSelectedStorageBackend?.() ?? ''))) {
-    throw new Error('无法访问系统钥匙串，已停止读写 OAuth 凭据。请解锁或配置系统钥匙串后重试。')
+    throw new Error('无法访问系统钥匙串，已停止读写凭据。请解锁或配置系统钥匙串后重试。')
   }
 }
