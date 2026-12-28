@@ -9,7 +9,7 @@
 [功能特性](#-核心功能) · [快速开始](#-快速开始) · [项目结构](#-项目结构) · [参与贡献](#-参与贡献) · [开源许可](#-开源许可)
 
 [![CI](https://github.com/relmap/relmap/actions/workflows/ci.yml/badge.svg)](https://github.com/relmap/relmap/actions/workflows/ci.yml)
-[项目许可：MITNC-1.0](../LICENSE)
+[项目许可：MIT](../LICENSE)
 [![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](./CHANGELOG.md)
 
 <!-- 截图占位符：在此处放入应用截图 -->
@@ -230,7 +230,7 @@ relmap/
 
 ## 📃 项目许可
 
-当前项目原创内容遵循 [MITNC-1.0](../LICENSE)。此前已按 MIT 取得的副本保留其授权；依赖和其他第三方内容保留原许可及版权声明。
+项目原创内容采用 [MIT 许可证](../LICENSE)。依赖和其他第三方内容保留原许可及版权声明。
 
 © 2026 RelMap Team
 
