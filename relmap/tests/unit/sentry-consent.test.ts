@@ -21,3 +21,9 @@ describe('crash reporting opt-in', () => {
     expect(await mayStartReporter('test-dsn', async () => { throw Error('offline') })).toBe(false)
   })
 })
+
+it('requires a boolean success flag from the renderer bridge', async () => {
+  const malformed = { success: 'yes', data: { sentryEnabled: true } }
+  expect(await mayStartReporter('fixture', async () => malformed as unknown as { success: boolean })).toBe(false)
+  expect(hasCrashConsent(Object.assign([], { sentryEnabled: true }))).toBe(false)
+})

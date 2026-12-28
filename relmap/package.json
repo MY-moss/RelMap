@@ -8,7 +8,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && electron-builder",
+    "build": "tsc && vite build && npm run native:electron && electron-builder",
+    "native:electron": "node scripts/rebuild-electron-sqlite.mjs",
+    "smoke:windows": "node tests/smoke/windows-packaged.mjs",
     "build:bundle": "vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run --config tests/vitest.config.ts",

@@ -32,3 +32,38 @@ jobs:
           test -s dist/index.html
           test -s dist-electron/main.mjs
           test -s dist-electron/preload.mjs
+
+  windows-desktop:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: relmap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: relmap/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test against Windows Node SQLite binding
+        run: |
+          npm rebuild better-sqlite3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+      - run: npm run build:bundle
+      - run: npm rebuild electron
+      - run: npm run native:electron
+      - name: Package unsigned Windows portable without publishing
+        run: npm exec -- electron-builder --win portable --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Confirm the portable artifact exists
+        run: |
+          $portable = @(Get-ChildItem release_v4 -File -Filter '*.exe')
+          if ($portable.Count -ne 1 -or $portable[0].Length -le 0) { throw 'Expected one nonempty portable EXE' }
+      - name: Launch the packaged executable, create fixture, restart and verify
+        run: npm run smoke:windows

@@ -116,3 +116,16 @@ describe('AI key storage through production IPC handlers', () => {
     expect(fs.readFileSync(master(), 'utf8')).toBe('old-master-handle')
   })
 })
+
+it('does not drop one update when two settings saves arrive together', async () => {
+  const results = await Promise.all([
+    call('app:saveApiKey', 'test', fixture),
+    call('app:saveConfig', { darkMode: true, sentryEnabled: false }),
+  ])
+  expect(results.map(result => result.success)).toEqual([true, true])
+  expect((await call('app:getConfig')).data).toMatchObject({
+    darkMode: true, sentryEnabled: false, aiProviders: { test: { apiKey: '***' } },
+  })
+  expect((await call('app:getApiKey', 'test')).data).toBe(fixture)
+  expect(fetchMock).not.toHaveBeenCalled()
+})

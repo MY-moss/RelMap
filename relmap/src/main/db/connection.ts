@@ -53,7 +53,7 @@ export function getDb(): Database.Database {
     return db
   } catch (err) {
     const e = err as Error & { code?: string }
-    db = null
+    try { db?.close() } finally { db = null }
     throw new Error(`Failed to open database at ${dbPath}: ${e.message} (code: ${e.code})`)
   }
 }
@@ -73,6 +73,7 @@ export function closeDb(): void {
   } finally {
     db = null
     drizzleDb = null
+    lastIntegrityCheckTime = 0
   }
 }
 
@@ -84,13 +85,15 @@ export function isDbEncrypted(): boolean {
     return false
   }
 
+  let tempDb: Database.Database | undefined
   try {
-    const tempDb = new DatabaseModule(dbPath)
-    const result = tempDb.pragma('integrity_check') as string
-    tempDb.close()
-    return result !== 'ok'
+    tempDb = new DatabaseModule(dbPath, { readonly: true, fileMustExist: true })
+    return tempDb.pragma('integrity_check', { simple: true }) !== 'ok'
   } catch {
+    // An unreadable file might also be damaged. This probe never modifies it.
     return true
+  } finally {
+    tempDb?.close()
   }
 }
 
@@ -174,14 +177,15 @@ export function testEncryptionKey(password: string): boolean {
   const dataDir = getDataDir()
   const dbPath = path.join(dataDir, 'relmap.db')
 
+  let tempDb: Database.Database | undefined
   try {
-    const tempDb = new DatabaseModule(dbPath)
+    tempDb = new DatabaseModule(dbPath, { readonly: true, fileMustExist: true })
     tempDb.pragma(`key = '${escapePragmaValue(password)}'`)
-    const result = tempDb.pragma('integrity_check') as string
-    tempDb.close()
-    return result === 'ok'
+    return tempDb.pragma('integrity_check', { simple: true }) === 'ok'
   } catch {
     return false
+  } finally {
+    tempDb?.close()
   }
 }
 
@@ -195,16 +199,16 @@ export function setEncryptionKey(key: string | null): void {
 
 export function checkDatabaseIntegrity(): { ok: boolean; message: string } {
   const now = Date.now()
-  if (now - lastIntegrityCheckTime < 60000) {
+  if (!db) return { ok: false, message: 'Database not initialized' }
+  if (lastIntegrityCheckTime && now - lastIntegrityCheckTime < 60000) {
     return { ok: true, message: 'Skipped (checked within 60s)' }
   }
-  lastIntegrityCheckTime = now
   try {
-    if (!db) return { ok: false, message: 'Database not initialized' }
-    const result = db.pragma('integrity_check') as string
+    const result = db.pragma('integrity_check', { simple: true })
     if (result !== 'ok') {
       return { ok: false, message: `Integrity check failed: ${result}` }
     }
+    lastIntegrityCheckTime = now
     return { ok: true, message: 'ok' }
   } catch (err) {
     return { ok: false, message: `Integrity check error: ${(err as Error).message}` }

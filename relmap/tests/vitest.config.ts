@@ -18,7 +18,7 @@ export default defineConfig({
         'src/shared/sentry-consent.ts': { lines: 90, functions: 100, branches: 80 },
       },
       include: ['src/**/*.{ts,tsx}', 'electron/ipc/credential*.ts', 'electron/ipc/byok-vault.ts', 'electron/ipc/private-file.ts'],
-      exclude: ['src/**/*.d.ts', 'src/**/*.test.ts', 'src/main/db/**', 'src/main/plugin/**'],
+      exclude: ['src/**/*.d.ts', 'src/**/*.test.ts', 'src/main/db/backup.ts', 'src/main/db/index.ts', 'src/main/db/drizzle/**', 'src/main/db/repositories/!(person|groups|tags).repo.ts', 'src/main/plugin/**'],
     },
   },
 })

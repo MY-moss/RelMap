@@ -67,7 +67,7 @@ function hashPassword(password: string, salt: string): string {
 export function registerAppConfigIPC(): void {
   ipcMain.handle('app:hasPin', async (): Promise<Result<boolean>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
       return { success: true, data: !!config.pinHash }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:hasPin' }, 'IPC handler error')
@@ -93,7 +93,7 @@ export function registerAppConfigIPC(): void {
       if (pin && pin.length > 128) {
         return { success: false, error: 'PIN码不能超过128位' }
       }
-      const config = await loadConfig()
+      const config = loadConfig()
       if (pin) {
         const salt = crypto.randomBytes(16).toString('hex')
         config.pinHash = hashPassword(pin, salt)
@@ -102,7 +102,7 @@ export function registerAppConfigIPC(): void {
         delete config.pinHash
         delete config.pinSalt
       }
-      await saveConfig(config)
+      saveConfig(config)
       return { success: true, data: undefined }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:setPin' }, 'IPC handler error')
@@ -112,7 +112,7 @@ export function registerAppConfigIPC(): void {
 
   ipcMain.handle('app:verifyPin', async (_event, pin: string): Promise<Result<boolean>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
 
       // 频率限制：检查是否处于锁定期（必须在 PIN 校验前执行）
       const now = Date.now()
@@ -161,7 +161,7 @@ export function registerAppConfigIPC(): void {
 
   ipcMain.handle('app:getConfig', async (): Promise<Result<AppConfig>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
       return { success: true, data: publicConfig(config) }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:getConfig' }, 'IPC handler error')
@@ -171,7 +171,7 @@ export function registerAppConfigIPC(): void {
 
   ipcMain.handle('app:getApiKey', async (_event, providerId: string): Promise<Result<string | null>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
       const provider = config.aiProviders?.[providerId]
       if (!provider?.apiKey || !provider.enabled) {
         return { success: true, data: null }
@@ -185,7 +185,7 @@ export function registerAppConfigIPC(): void {
 
   ipcMain.handle('app:saveApiKey', async (_event, providerId: string, apiKey: string): Promise<Result<void>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
       if (!config.aiProviders) {
         config.aiProviders = {}
       }
@@ -193,7 +193,7 @@ export function registerAppConfigIPC(): void {
         config.aiProviders[providerId] = { enabled: true }
       }
       config.aiProviders[providerId].apiKey = apiKey ? sealApiKey(apiKey) : undefined
-      await saveConfig(config)
+      saveConfig(config)
       return { success: true, data: undefined }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:saveApiKey' }, 'IPC handler error')
@@ -203,7 +203,7 @@ export function registerAppConfigIPC(): void {
 
   ipcMain.handle('app:saveConfig', async (_event, partial: Partial<AppConfig>): Promise<Result<void>> => {
     try {
-      const config = await loadConfig()
+      const config = loadConfig()
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { pinHash: _ph, pinSalt: _ps, ...safePartial } = partial
       if (safePartial.aiProviders) {
@@ -218,7 +218,7 @@ export function registerAppConfigIPC(): void {
           },
         ))
       }
-      await saveConfig({ ...config, ...safePartial })
+      saveConfig({ ...config, ...safePartial })
       return { success: true, data: undefined }
     } catch (e) {
       logger.error({ err: e, ipc: 'app:saveConfig' }, 'IPC handler error')

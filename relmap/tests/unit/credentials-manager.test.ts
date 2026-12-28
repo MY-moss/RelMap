@@ -81,3 +81,14 @@ describe('OAuth store', () => {
     }
   })
 })
+
+it('rotates the stored credential and leaves a missing delete as a no-op', () => {
+  saveCredentials('alpha', 'one', { ...cred, refreshToken: 'fixture-first' })
+  saveCredentials('alpha', 'one', { accessToken: 'fixture-next', scope: 'read' })
+  const current = getCredentials('alpha', 'one')
+  expect(current?.accessToken).toBe('fixture-next')
+  expect(current?.refreshToken).toBeUndefined()
+  const before = fs.readFileSync(file())
+  deleteCredentials('unrelated', 'missing')
+  expect(fs.readFileSync(file())).toEqual(before)
+})

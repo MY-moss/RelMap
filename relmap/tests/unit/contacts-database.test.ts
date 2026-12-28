@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
-import { closeDb, getDb, getDrizzleDb } from '../../src/main/db/connection'
+import { checkDatabaseIntegrity, closeDb, getDb, getDrizzleDb, isDbEncrypted } from '../../src/main/db/connection'
 import { MIGRATIONS, runMigrations } from '../../src/main/db/migrations'
 import { createPerson, deletePerson, getPersonById, listPersons, updatePerson } from '../../src/main/db/repositories/person.repo'
 
@@ -34,4 +34,21 @@ describe('contacts against a freshly migrated local database', () => {
       closeDb()
     }
   })
+})
+
+it('checks healthy database handles and never caches an uninitialized error as success', () => {
+  closeDb()
+  expect(checkDatabaseIntegrity().ok).toBe(false)
+  expect(checkDatabaseIntegrity().ok).toBe(false)
+  try {
+    runMigrations(getDb())
+    expect(checkDatabaseIntegrity()).toEqual({ ok: true, message: 'ok' })
+    expect(isDbEncrypted()).toBe(false)
+    closeDb()
+    expect(checkDatabaseIntegrity().ok).toBe(false)
+    getDb()
+    expect(checkDatabaseIntegrity()).toEqual({ ok: true, message: 'ok' })
+  } finally {
+    closeDb()
+  }
 })

@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
+    // Production windows load dist/index.html from file://, not a web server root.
+    base: './',
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
       // 将 SENTRY_DSN 注入主进程代码（process.env.SENTRY_DSN）
